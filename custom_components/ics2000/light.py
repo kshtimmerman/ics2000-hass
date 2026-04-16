@@ -8,7 +8,6 @@ import threading
 import voluptuous as vol
 
 from typing import Any
-from ics2000_python.Core import Hub
 from ics2000_python.Devices import Device, Dimmer
 from enum import Enum
 
@@ -19,6 +18,8 @@ from homeassistant.const import CONF_PASSWORD, CONF_MAC, CONF_EMAIL
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
+
+from . import get_or_create_hub
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,10 +53,11 @@ def setup_platform(
     # Assign configuration variables.
     # The configuration check takes care they are present.
     # Setup connection with devices/cloud
-    hub = Hub(
+    hub = get_or_create_hub(
+        hass,
         config[CONF_MAC],
         config[CONF_EMAIL],
-        config[CONF_PASSWORD]
+        config[CONF_PASSWORD],
     )
 
     # Verify that passed in configuration works
@@ -68,7 +70,7 @@ def setup_platform(
         device=device,
         tries=int(config.get('tries', 1)),
         sleep=int(config.get('sleep', 3))
-    ) for device in hub.devices)
+    ) for device in hub.lights)
 
 
 class KlikAanKlikUitAction(Enum):
@@ -190,4 +192,6 @@ class KlikAanKlikUitDevice(LightEntity):
         self._state = False
 
     def update(self) -> None:
-        pass
+        status = self._hub.get_lamp_status(self._id)
+        if status is not None:
+            self._state = status
